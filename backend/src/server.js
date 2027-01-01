@@ -23,6 +23,10 @@ import serviceProviderRoutes from "./routes/serviceProviderRoutes.js";
 
 
 const app = express();
+const allowedOrigins = [
+  process.env.WEB_ORIGIN?.trim(),
+  "https://geo-community-ai.vercel.app"
+].filter(Boolean);
 
 // Security middleware
 app.use(helmet());
@@ -30,7 +34,7 @@ app.use(helmet());
 // CORS configuration
 app.use(
   cors({
-    origin: process.env.WEB_ORIGIN,
+    origin: allowedOrigins,
     credentials: true
   })
 );
