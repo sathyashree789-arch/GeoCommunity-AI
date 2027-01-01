@@ -1,68 +1,85 @@
 
 import axios from "axios";
 
+// ========================================
+// API BASE URL CONFIGURATION
+// ========================================
+
+const API_BASE_URL = import.meta.env.VITE_API_URL;
+
+if (!API_BASE_URL) {
+  throw new Error(
+    "VITE_API_URL is not configured. Check your frontend environment variables."
+  );
+}
+
+// ========================================
+// AXIOS INSTANCE
+// ========================================
+
 const api = axios.create({
-  // Express backend URL
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
-
-  // Allow authentication cookies
+  baseURL: API_BASE_URL.replace(/\/+$/, ""),
   withCredentials: true,
-
-  // Request timeout (60 seconds for AI detection)
   timeout: 60000,
 
-  // Default response format
   headers: {
-    Accept: "application/json"
-  }
+    Accept: "application/json",
+  },
 });
 
-// Request interceptor
+// ========================================
+// REQUEST INTERCEPTOR
+// ========================================
+
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("geo_token");
 
     if (token) {
-      config.headers = config.headers || {};
       config.headers.Authorization = `Bearer ${token}`;
     }
-
-    console.log(
-      `[API REQUEST] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`
-    );
 
     return config;
   },
   (error) => {
-    console.error("[API REQUEST ERROR]", error);
     return Promise.reject(error);
   }
 );
 
-// Response interceptor
+// ========================================
+// RESPONSE INTERCEPTOR
+// ========================================
+
 api.interceptors.response.use(
   (response) => {
-    console.log(
-      `[API RESPONSE] ${response.status}`,
-      response.config.url
-    );
-
     return response;
   },
+
   (error) => {
     if (error.response) {
-      console.error("[API ERROR]", {
-        status: error.response.status,
-        url: error.config?.url,
-        data: error.response.data
-      });
+      console.error(
+        "API Error:",
+        error.response.status,
+        error.response.data
+      );
+
+      // Handle expired authentication sessions.
+      if (
+        error.response.status === 401 &&
+        !error.config?.url?.includes("/auth/login") &&
+        !error.config?.url?.includes("/auth/register") &&
+        !error.config?.url?.includes("/auth/admin/login")
+      ) {
+        localStorage.removeItem("geo_token");
+        localStorage.removeItem("geo_user");
+      }
     } else if (error.request) {
       console.error(
-        "[API NETWORK ERROR] Backend is not responding.",
+        "Network Error: Backend server is not responding.",
         error.message
       );
     } else {
-      console.error("[API ERROR]", error.message);
+      console.error("Request Error:", error.message);
     }
 
     return Promise.reject(error);
@@ -70,4 +87,3 @@ api.interceptors.response.use(
 );
 
 export default api;
-
